@@ -1,0 +1,47 @@
+name: watch-pages
+
+on:
+  schedule:
+    # GitHub Actions の cron は UTC。JST 7:17 / 12:17 / 21:17 に実行
+    # (毎時0分は混雑して遅れやすいので少しずらしている)
+    - cron: "17 22,3,12 * * *"
+  workflow_dispatch: # Actions 画面から手動実行できるようにする
+
+permissions:
+  contents: write # state/ をコミットするため
+  issues: write   # 通知用の Issue を作るため
+
+concurrency:
+  group: watch-pages
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Check pages
+        run: node watch.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 片方のページだけ失敗しても、成功した方の状態は保存する
+      # (状態は通知成功後にしか書き換わらないので、失敗分が進むことはない)
+      - name: Commit state
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "watch-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state
+          git diff --cached --quiet || (git commit -m "update watch state" && git push)
