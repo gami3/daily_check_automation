@@ -4,7 +4,7 @@ on:
   schedule:
     # GitHub Actions の cron は UTC。JST 7:17 / 12:17 / 21:17 に実行
     # (毎時0分は混雑して遅れやすいので少しずらしている)
-    - cron: "17 22,3,12 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch: # Actions 画面から手動実行できるようにする
 
 permissions:
